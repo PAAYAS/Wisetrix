@@ -49,6 +49,24 @@ def _repo_hash(url: str) -> str:
     return hashlib.sha256(url.encode()).hexdigest()[:12]
 
 
+def _is_on_branch(clone_dir: Path, branch: str) -> bool:
+    """True iff the cached clone is currently checked out on ``branch``.
+
+    Used to decide whether the ``skip_pull`` fast-path is safe: if the working
+    tree is on a different branch (the user changed the branch in setup since
+    the last fetch), skipping the pull would serve stale, wrong-branch files, so
+    we must fall through to fetch/checkout. Any uncertainty (detached HEAD,
+    unreadable repo) returns False so the caller does the safe thing.
+    """
+    try:
+        repo = gitpython.Repo(clone_dir)
+        if repo.head.is_detached:
+            return False
+        return repo.active_branch.name == branch
+    except Exception:
+        return False
+
+
 def _get_proc_lock(key: str) -> threading.Lock:
     with _PROC_LOCKS_MUTEX:
         lock = _PROC_LOCKS.get(key)
@@ -165,7 +183,18 @@ class GitProvider(SourceProvider):
         # Fast path: clone exists and caller doesn't need a fresh pull.
         # Skips network entirely — used by the merge endpoint, which works
         # off the state that the most recent scan already validated.
-        if skip_pull and clone_dir.exists() and (clone_dir / ".git").exists():
+        #
+        # IMPORTANT: only take this shortcut when the cached checkout is ALREADY
+        # on the requested branch. Otherwise the working tree still holds a
+        # different branch's files (e.g. the user changed the branch in setup),
+        # and skipping the pull would silently serve stale, wrong-branch source.
+        # In that case we fall through to the fetch/checkout path below.
+        if (
+            skip_pull
+            and clone_dir.exists()
+            and (clone_dir / ".git").exists()
+            and _is_on_branch(clone_dir, branch)
+        ):
             try:
                 repo = gitpython.Repo(clone_dir)
                 commit_hash = repo.head.commit.hexsha
@@ -287,7 +316,12 @@ class GitProvider(SourceProvider):
         clone_dir = _CACHE_ROOT / _repo_hash(git_url)
         clone_dir.parent.mkdir(parents=True, exist_ok=True)
 
-        if skip_pull and clone_dir.exists() and (clone_dir / ".git").exists():
+        if (
+            skip_pull
+            and clone_dir.exists()
+            and (clone_dir / ".git").exists()
+            and _is_on_branch(clone_dir, branch)
+        ):
             try:
                 repo = gitpython.Repo(clone_dir)
                 commit_hash = repo.head.commit.hexsha
