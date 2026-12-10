@@ -31,7 +31,9 @@ def _get_router():
     return default_router
 
 
-DEFAULT_MODEL = "claude-sonnet-4-5"
+# Short alias — the Claude CLI resolves it to the latest accessible Sonnet, so
+# retiring a dated id (e.g. claude-sonnet-4-5) no longer breaks the pipeline.
+DEFAULT_MODEL = "sonnet"
 
 
 def _find_claude_exe() -> str:

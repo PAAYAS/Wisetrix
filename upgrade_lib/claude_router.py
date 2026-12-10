@@ -33,9 +33,13 @@ _log = logging.getLogger(__name__)
 # Model constants  — update here if you upgrade the Claude family
 # ---------------------------------------------------------------------------
 
-HAIKU  = "claude-haiku-4-5-20251001"
-SONNET = "claude-sonnet-4-5"
-OPUS   = "claude-opus-4-5"
+# Use the CLI's short aliases rather than version-pinned ids. The Claude CLI
+# resolves these to the latest model the account can access, so the tool does
+# NOT break every time a dated id (e.g. claude-sonnet-4-5) is retired. Pin an
+# exact id here only if a specific version is ever required.
+HAIKU  = "haiku"
+SONNET = "sonnet"
+OPUS   = "opus"
 
 
 # ---------------------------------------------------------------------------
